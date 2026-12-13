@@ -1,5 +1,7 @@
 # Validation and maintenance
 
+For native listening, replay cues against the source audio at normal speed, including lines crossing clip boundaries. Check both speech onset and release.
+
 Run `python3 -B -m unittest discover -s tests` from the repository root. These offline tests use synthetic audio and API responses. They do not call paid services.
 
 Run the skill creator validator against each skill folder after changing frontmatter or references. A realistic forward test should use fresh agent context, assigned media only, and disposable checkpoints outside this repository. Review actual outcomes before changing instructions.

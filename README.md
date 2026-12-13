@@ -2,7 +2,7 @@
 
 Two reusable agent skills for creating and translating synchronized subtitles:
 
-- `subtitle-creation` transcribes the actual audio with the latest available Gemini Transcribe on Vertex AI, preserves its original language, and adds English for non-English audio unless the user opts out.
+- `subtitle-creation` transcribes audio through native listening or Gemini Transcribe on Vertex AI, preserves its original language, and adds English for non-English audio unless the user opts out.
 - `subtitle-translation` translates existing SRT cue text with the latest available Sol at low reasoning effort. It preserves the source file, cue IDs, and timestamp lines. Other target languages are opt-in.
 
 All executable helpers and language tips live in this repository. No API keys,

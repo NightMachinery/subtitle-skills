@@ -1,13 +1,13 @@
 ---
 name: subtitle-creation
-description: Create synchronized subtitles in the audio's original language using Gemini Transcribe on Vertex AI. Process media in parallel with resumable checkpoints, add English for non-English audio unless opted out, and invoke the bundled translation skill for other requested languages.
+description: Create synchronized subtitles using native audio listening or Gemini Transcribe on Vertex AI. Preserve the original language and add English unless opted out.
 ---
 
 # Subtitle creation
 
-Use the actual audio with Gemini transcription. Format and validate subtitles
-locally using the bundled runner. Do not replace transcription with summaries
-or claim that a text-only agent listened to the audio.
+Prefer direct transcription when the model can listen to audio natively,
+unless the user requests another method. Otherwise use the Gemini workflow.
+Never infer dialogue from metadata or claim to have heard inaccessible audio.
 
 Always keep subtitles in the audio's own language. If it is not English, also
 create an English translation unless the user explicitly opts out. Produce
@@ -15,6 +15,24 @@ other target languages only when requested. Save `<media-stem>.<language-tag>.sr
 beside the media, using a suitable language tag such as `en`, `es`, or `ja`.
 Never replace the original-language file with a translation. Do not burn
 subtitles into the media or alter it unless asked.
+
+## Native audio listening
+
+1. Extract mono audio in roughly 10-second clips at normal speed.
+   Include brief overlapping context and preserve absolute source offsets.
+2. Listen directly. Transcribe spoken words and time each cue against
+   the original audio. Resolve duplicate dialogue across clip boundaries.
+3. Use waveforms and spectrograms to refine ambiguous speech boundaries.
+   Avoid accelerated playback and estimating timestamps from text length.
+4. Save completed chunks incrementally with their source offsets.
+   Resume from verified checkpoints after interruptions.
+5. Re-listen to uncertain passages without seeding the previous wording.
+   Preserve uncertainty where the audio remains unclear.
+6. Verify synchronization by listening alongside timed cues throughout
+   the recording. Structural SRT validation alone cannot establish sync.
+
+Continue with Translation and Accept and report. Skip Gemini-specific
+instructions, credentials, API calls and runner requirements.
 
 ## Project and credentials
 
@@ -224,7 +242,7 @@ original-language SRT even if translation fails.
 
 ## Accept and report
 
-Inspect the runner's result/summary files and flagged cues. Validate positive,
+Inspect available checkpoints and flagged cues. Validate positive,
 ordered, nonoverlapping times, cue/word preservation, no more than two lines,
 and readable line lengths. Parse final files with ffprobe. For each translation, verify
 that every source cue has exactly one translated counterpart and identical
