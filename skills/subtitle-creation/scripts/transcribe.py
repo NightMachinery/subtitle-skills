@@ -654,6 +654,44 @@ def exact_digital_silence(evidence, duration):
             'all_sample_bytes_zero': True}
 
 
+def native_listening_review(path, duration, evidence):
+    """Check audio identity and coverage. Only the reviewer can attest to content."""
+    if (set(evidence) != {'kind', 'audio_sha256', 'clips'}
+            or not isinstance(evidence['clips'], list) or not evidence['clips']
+            or not 0 < duration <= 900):
+        raise SubtitleError('Invalid native listening evidence')
+    preparation = json.loads((path.parent / 'preparation.json').read_bytes(),
+                             object_pairs_hook=unique_json_object)
+    matches = [c for c in preparation['chunks'] if type(c['index']) is int
+               and path.name == f"chunk-{c['index']:03}.json"]
+    if len(matches) != 1:
+        raise SubtitleError('Native review needs exactly one matching section')
+    section = matches[0]
+    start, end = (timing_number(section[k]) for k in ('start', 'end'))
+    if start < 0 or not math.isclose(end - start, duration, abs_tol=1e-6, rel_tol=0):
+        raise SubtitleError('Native review section bounds do not match')
+    try:
+        audio = chunk_audio(path.parent / 'audio.wav', section)
+        with wave.open(io.BytesIO(audio), 'rb') as clip:
+            if (clip.getparams()[:3] != (1, 2, 16000) or clip.getcomptype() != 'NONE'
+                    or clip.getnframes() != round(duration * 16000) or not clip.getnframes()
+                    or hashlib.sha256(audio).hexdigest() != evidence['audio_sha256']):
+                raise SubtitleError('Native review requires matching complete source audio')
+    except (wave.Error, EOFError):
+        raise SubtitleError('Invalid native review audio') from None
+    cursor = 0
+    for item in evidence['clips']:
+        if (not isinstance(item, dict) or set(item) != {'start_frame', 'end_frame', 'reviewed_no_speech'}
+                or item['reviewed_no_speech'] is not True
+                or type(item['start_frame']) is not int or type(item['end_frame']) is not int
+                or item['start_frame'] != cursor or not cursor < item['end_frame'] <= cursor + 60 * 16000):
+            raise SubtitleError('Native review requires consecutive confirmed clips of at most 60 seconds')
+        cursor = item['end_frame']
+    if cursor != round(duration * 16000):
+        raise SubtitleError('Native review must cover the entire section')
+    return {'section_start': start, 'section_end': end, 'frame_count': cursor}
+
+
 def reviewed_non_speech(data, path, raw_bytes, duration):
     """Authorize one genuinely empty section using retained, independently reviewed clips.
 
@@ -691,7 +729,10 @@ def reviewed_non_speech(data, path, raw_bytes, duration):
     correction = {'kind': 'reviewed_non_speech', **copy.deepcopy(overlay),
                   'checkpoint': str(path.resolve()), 'overlay': str(overlay_path.resolve())}
     if isinstance(overlay['evidence'], dict):
-        correction['digital_silence_proof'] = exact_digital_silence(overlay['evidence'], duration)
+        if overlay['evidence'].get('kind') == 'native_listening':
+            correction['native_review'] = native_listening_review(path, duration, overlay['evidence'])
+        else:
+            correction['digital_silence_proof'] = exact_digital_silence(overlay['evidence'], duration)
         return correction
     evidence_keys = {'recheck_path', 'recheck_sha256', 'clip_start_seconds',
                      'clip_end_seconds', 'reviewed_no_speech'}

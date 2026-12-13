@@ -39,6 +39,11 @@ full recording. Never infer dialogue from metadata or claim to hear unavailable 
 Read the [Vertex workflow](references/vertex.md) before uploading audio or
 spending quota. Reuse the same project, model and checkpoints on resume.
 Keep raw responses intact. Never replay requests with unknown outcomes.
+When native listening is available, review flagged clips locally before paid
+rechecks. Listen before reading suggested wording, then compare and check
+timing against the source. Record corrections separately. Continue independent
+sections while tracking gaps. Verify every gap before delivery.
+
 For ordered batches, use the [queue contract](../../docs/batch.md) and
 [review workflow](references/batch-review.md).
 

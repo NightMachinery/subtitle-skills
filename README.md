@@ -33,7 +33,8 @@ The [Vertex workflow](skills/subtitle-creation/references/vertex.md) also
 needs Python 3.11+, an authenticated Google Cloud CLI and a project. Copy
 [the sample](skills/subtitle-creation/config.example.toml) to
 `~/.config/subtitle-creation/config.toml` or pass `--project`. Vertex uploads
-audio and consumes paid quota. Translation uses native agents and the
+audio and consumes paid quota. Native listening can verify empty Vertex
+sections offline. Translation uses native agents and the
 [offline helper](skills/subtitle-translation/references/workflow.md).
 
 See [batch review](docs/batch.md) for ordered queues and

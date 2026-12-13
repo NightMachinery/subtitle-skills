@@ -51,6 +51,57 @@ class NonSpeechTests(unittest.TestCase):
     def save(self, overlay, path=None):
         (path or self.path).with_suffix('.non-speech.json').write_text(json.dumps(overlay))
 
+    def native_overlay(self):
+        with wave.open(str(self.directory / 'audio.wav'), 'wb') as audio:
+            audio.setparams((1, 2, 16000, 0, 'NONE', 'NONE'))
+            audio.writeframes(b'\x02\x00' * 160000)
+        section = {'index': 0, 'start': 1, 'end': 10}
+        t.atomic_json(self.directory / 'preparation.json', {'chunks': [section]})
+        overlay = self.overlay(9)
+        clip = t.chunk_audio(self.directory / 'audio.wav', section)
+        overlay['evidence'] = {'kind': 'native_listening',
+                               'audio_sha256': hashlib.sha256(clip).hexdigest(),
+                               'clips': [{'start_frame': 0, 'end_frame': 80000, 'reviewed_no_speech': True},
+                                         {'start_frame': 80000, 'end_frame': 144000, 'reviewed_no_speech': True}]}
+        self.save(overlay)
+        return overlay
+
+    def test_native_listening_preserves_raw_response_and_usage(self):
+        overlay = self.native_overlay()
+        before = self.path.read_bytes()
+        data, flags = t.read_checkpoint(self.path, 9, include_corrections=True)
+        self.assertEqual(flags[0]['native_review']['frame_count'], 144000)
+        self.assertEqual(flags[0]['evidence'], overlay['evidence'])
+        self.assertEqual(data, empty_response())
+        self.assertEqual(before, self.path.read_bytes())
+        with self.assertRaises(t.SubtitleError):
+            t.read_checkpoint(self.path, 8)
+
+    def test_native_listening_rejects_bad_coverage_or_source(self):
+        for mutate in [lambda e: e.update(audio_sha256='0'*64),
+                       lambda e: e.update(extra=1),
+                       lambda e: e['clips'][0].update(start_frame=False),
+                       lambda e: e['clips'][0].update(reviewed_no_speech=1),
+                       lambda e: e['clips'][1].update(start_frame=80001),
+                       lambda e: e['clips'][1].update(start_frame=79999),
+                       lambda e: e['clips'][1].update(end_frame=144001),
+                       lambda e: e['clips'].pop()]:
+            overlay = self.native_overlay()
+            mutate(overlay['evidence'])
+            self.save(overlay)
+            with self.assertRaises(t.SubtitleError):
+                t.read_checkpoint(self.path, 9)
+        overlay = self.native_overlay()
+        t.atomic_json(self.path, response())
+        overlay['source_sha256'] = hashlib.sha256(self.path.read_bytes()).hexdigest()
+        self.save(overlay)
+        with self.assertRaises(t.SubtitleError):
+            t.read_checkpoint(self.path, 9)
+        self.native_overlay()
+        (self.directory / 'audio.wav').write_bytes(b'broken')
+        with self.assertRaises(t.SubtitleError):
+            t.read_checkpoint(self.path, 9)
+
     def test_default_strict_and_review_preserve_raw_usage_and_evidence(self):
         raw = empty_response()
         t.atomic_json(self.path, raw)

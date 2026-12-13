@@ -45,8 +45,10 @@ Exit 0 means completed or skipped, exit 1 means failure.
   raw evidence and follow the [validation rules](../../../docs/validation.md)
   for bounded rechecks and reviewed overlays. Never invent endpoints,
   generate overlays automatically or omit fillers without explicit permission.
-  Check for digital silence before paying to verify non-speech.
-- For unclear wording, use the [independent audio review](audio-second-opinion.md).
+  For empty sections, check digital silence, then use full native listening
+  when available. Record [review evidence](../../../docs/validation.md#explicit-reviewed-non-speech-sections)
+  only for confirmed non-speech. Keep ambiguous gaps open.
+- If wording remains unclear, use the [independent audio review](audio-second-opinion.md).
   Its transcript cannot establish timestamps.
 - For cost estimates use returned usage counters and current official prices.
   Include paid retries and tests. Label estimates unless verified against billing.

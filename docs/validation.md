@@ -297,7 +297,20 @@ malformed content, text-only transcription and partial responses are rejected.
 Timing, exclusion, join, filler and non-speech overlays cannot coexist. Orphan
 overlays stop before requests.
 
-Evidence has two alternatives:
+Evidence has three alternatives:
+
+- For a native audio reviewer, use an object with exactly `kind` set to
+  `native_listening`, `audio_sha256` and `clips`. Hash the WAV bytes returned
+  by `chunk_audio(cache / "audio.wav", section)` for the matching entry in
+  `preparation.json`. Listen to the entire section at normal speed. Record
+  consecutive reviewed spans as objects with integer `start_frame` (inclusive),
+  `end_frame` (exclusive) and `reviewed_no_speech` set to boolean true.
+  Use section-relative 16 kHz frames from zero through the last frame,
+  up to 60 seconds per span. Context may overlap outside the recorded spans.
+  Name the reviewer and describe what was heard in the overlay reason.
+  The runner verifies the cached audio and coverage. Only the reviewer
+  can confirm absence of speech. Leave uncertain or missing clips unresolved.
+  Never derive attestations from silence detection or an empty response.
 
 - A nonempty list of independently reviewed bounded Flash raw responses. Each
   entry has exactly `recheck_path` (an absolute existing raw JSON path),
@@ -338,7 +351,7 @@ words, timing, IDs and cues remain preserved. An episode with no timed speech
 fails without publishing an empty SRT, while retaining usage and review flags.
 Fresh empty API responses still stop queued work after saving successful raw
 JSON/audit and removing their inflight marker. Successful independent evidence
-never authorizes automatic replay. Synthetic tests cover both evidence forms,
+never authorizes automatic replay. Synthetic tests cover all evidence forms,
 checksums, source/text protection, complete coverage, malformed responses,
 coexisting/orphan overlays, strict fresh-request failure, cached no-network
 resume, word preservation and whole-episode empty-output refusal.
