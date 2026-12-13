@@ -356,6 +356,12 @@ checksums, source/text protection, complete coverage, malformed responses,
 coexisting/orphan overlays, strict fresh-request failure, cached no-network
 resume, word preservation and whole-episode empty-output refusal.
 
+## Dialogue order
+
+Check rendered text as well as word IDs. A speaker who resumes after a
+reply starts a new cue. Overlapping interjections may share a cue with the
+original phrase. Test both cases and listen when attribution is ambiguous.
+
 ## Regional retry checks
 
 The offline suite simulates two unavailable regions and verifies that the

@@ -52,7 +52,8 @@ For ordered batches, use the [queue contract](../../docs/batch.md) and
 
 1. Check the original track before translating. Replay opening, middle and
    ending dialogue, clip boundaries and flagged passages against the audio.
-   Check for missing speech, drift and premature cue endings.
+   Check for missing speech, drift and premature cue endings. Replay
+   rapid exchanges and verify each reply precedes the next follow-up.
 2. Use [subtitle-translation](../subtitle-translation/SKILL.md) on the verified
    original SRT. Propagate later corrections to all target tracks. Preserve
    reviewed edits when rebuilding from cache.

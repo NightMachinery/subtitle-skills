@@ -1354,6 +1354,16 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result['status'], 'completed')
         self.assertEqual(result['model'], 'test-transcribe')
 
+    def test_returning_speaker_after_reply_starts_new_cue(self):
+        words = [dict(id=i, word=text, speaker=speaker, start=i * .6, end=(i+1) * .6)
+                 for i, (text, speaker) in enumerate([('Ready?', 'a'), ('Yes.', 'b'),
+                                                      ('Go.', 'a'), ('Okay.', 'b')])]
+        cues = t.make_cues(words, 3)
+        t.validate_cues(cues, words, 3)
+        self.assertEqual([line.removeprefix('- ') for cue in cues for line in cue['text'].splitlines()],
+                         ['Ready?', 'Yes.', 'Go.', 'Okay.'])
+        self.assertGreaterEqual(len(cues), 2)
+
     def test_out_of_order_cross_speaker_phrases_and_word_preservation(self):
         words = [{'id': 0, 'word': 'Hello', 'speaker': 'a', 'start': 0.1, 'end': 0.7},
                  {'id': 1, 'word': 'there.', 'speaker': 'a', 'start': 0.75, 'end': 1.4},

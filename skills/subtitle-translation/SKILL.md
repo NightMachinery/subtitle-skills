@@ -13,4 +13,10 @@ Choose the latest available Sol family model from the runtime model selector, wi
 
 The creation skill preserves native-language subtitles and requests English translation for non-English sources unless the user opts out. Additional target languages require a user request. This skill translates whatever source and target the calling task authorizes, with no additional default output.
 
+Check exchanges across cue and batch boundaries. Preserve the order of turns.
+Report suspected source inversions by cue ID outside the translation JSON.
+When creating both tracks, verify against audio, correct the source and
+regenerate affected translations. For translation alone, preserve the
+source and flag the issue for review.
+
 Assemble only after responses finish. Fix validation or length failures in the assigned response files and rerun; never truncate text or alter source timing to fit a translation. Inspect reading-speed flags and technical terminology before delivery. Do not add API credential setup: the helper is offline and translation uses available native agents.

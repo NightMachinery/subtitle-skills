@@ -1338,6 +1338,18 @@ def cue_text(words):
         return wrap_words([word['word'] for word in words])
     if len(speakers) > 2:
         return None
+    # A reply followed by a new turn from the first speaker needs a new
+    # cue. Keep simultaneous interjections within the overlapping phrase.
+    latest_end = words[0]['end']
+    seen = {words[0]['speaker']}
+    previous = words[0]['speaker']
+    for word in words[1:]:
+        speaker = word['speaker']
+        if speaker != previous and speaker in seen and word['start'] >= latest_end:
+            return None
+        seen.add(speaker)
+        previous = speaker
+        latest_end = max(latest_end, word['end'])
     lines = ['- ' + ' '.join(word['word'] for word in words if word['speaker'] == speaker)
              for speaker in speakers]
     return '\n'.join(lines) if max(map(len, lines)) <= 42 else None
