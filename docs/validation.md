@@ -355,3 +355,10 @@ never authorizes automatic replay. Synthetic tests cover all evidence forms,
 checksums, source/text protection, complete coverage, malformed responses,
 coexisting/orphan overlays, strict fresh-request failure, cached no-network
 resume, word preservation and whole-episode empty-output refusal.
+
+## Regional retry checks
+
+The offline suite simulates two unavailable regions and verifies that the
+third attempt waits for the earliest available endpoint. Explicit quota
+errors and server retry delays pause the whole pool. Region failover is
+opt-in and restricted to the documented Transcribe 1 endpoints.

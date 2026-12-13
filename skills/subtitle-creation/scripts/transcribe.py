@@ -1104,6 +1104,8 @@ class RequestPool:
         self._model_lock = threading.Lock()
         self._cooldown_lock = threading.Lock()
         self._cooldown_until = 0.0
+        self.regional_failover = False
+        self._region_until = {}
         self._fatal_error = None
         self._fatal_lock = threading.Lock()
 
@@ -1213,6 +1215,15 @@ class RequestPool:
             raise SubtitleError('Previous request outcome is uncertain; review its inflight checkpoint before retrying')
         audit_path = output.with_suffix('.requests.json')
         audit = request_audit(audit_path)
+        routes = {}
+        if self.regional_failover:
+            for primary, other in [('eu', 'us'), ('us', 'eu')]:
+                if (url.startswith(f'https://aiplatform.{primary}.rep.googleapis.com/')
+                        and f'/locations/{primary}/' in url
+                        and url.endswith('/models/gemini-transcribe-1:generateContent')):
+                    routes = {primary: url, other: url.replace(f'aiplatform.{primary}.', f'aiplatform.{other}.')
+                              .replace(f'/locations/{primary}/', f'/locations/{other}/')}
+                    break
         for attempt in range(3):
             with self.limit:
                 while True:
@@ -1221,10 +1232,23 @@ class RequestPool:
                     self.assert_running()
                     token = self.token()  # Refresh proactively, before submitting audio.
                     self.assert_running()
+                    if routes:
+                        with self._cooldown_lock:
+                            now = self.clock()
+                            region = min(routes, key=lambda x: max(now, self._region_until.get(x, 0)))
+                            remaining = self._region_until.get(region, 0) - now
+                        if remaining > 0:
+                            self.sleep(min(remaining, 60))
+                            continue
+                        url = routes[region]
                     with self._cooldown_lock:
                         # Authentication can outlast another thread's rejection.
                         if self.clock() < self._cooldown_until:
                             continue
+                        if routes:
+                            if self.clock() < self._region_until.get(region, 0):
+                                continue
+                            audit.setdefault('regions', []).append(region)
                         atomic_json(marker, {'state': 'request-started', 'attempt': attempt + 1})
                         audit['attempts'] += 1
                         audit['retries'] += int(attempt > 0)
@@ -1242,9 +1266,18 @@ class RequestPool:
                     finally:
                         error.close()
                     diagnostic.update(attempt=audit['attempts'], retry_scheduled=retryable and attempt < 2)
+                    regional = (bool(routes) and error.code == 429
+                                and diagnostic['category'] in ('service_capacity', 'resource_exhausted_unspecified')
+                                and 'retry_after_seconds' not in diagnostic)
                     if retryable:
                         diagnostic['cooldown_seconds'] = self.retry_delay(attempt, diagnostic)
-                        self.cooldown(diagnostic['cooldown_seconds'])
+                        if regional:
+                            diagnostic['region'] = region
+                            with self._cooldown_lock:
+                                self._region_until[region] = max(self._region_until.get(region, 0),
+                                                                 self.clock() + diagnostic['cooldown_seconds'])
+                        else:
+                            self.cooldown(diagnostic['cooldown_seconds'])
                     audit['rejections'] += 1
                     key = str(error.code)
                     audit['rejection_counts'][key] = audit['rejection_counts'].get(key, 0) + 1
@@ -1254,6 +1287,8 @@ class RequestPool:
                     marker.unlink(missing_ok=True)
                     text = diagnostic_text(diagnostic)
                     wait = f"; retry after shared cooldown {diagnostic['cooldown_seconds']:.1f}s" if diagnostic['retry_scheduled'] else '; no further retry'
+                    if regional and diagnostic['retry_scheduled']:
+                        wait = f"; {region} cooling down for {diagnostic['cooldown_seconds']:.1f}s"
                     print(f'API rejection: {text}; attempt {attempt + 1}/3{wait}', flush=True)
                     if error.code == 401:
                         with self._token_lock:
@@ -1801,6 +1836,8 @@ def parser():
     result.add_argument('--config', type=Path, help='Private TOML configuration (or SUBTITLE_CONFIG)')
     result.add_argument('--model', default=DEFAULT_MODEL)
     result.add_argument('--location', default='global')
+    result.add_argument('--regional-failover', action='store_true',
+                        help='Allow Transcribe 1 to process audio in both eu and us on capacity errors')
     result.add_argument('--language', default='auto', help='Source language hint; auto preserves detected speech language')
     result.add_argument('--output-language', help='Confirmed native language tag; otherwise use the language hint or metadata')
     result.add_argument('--gcloud', default='gcloud')
@@ -1822,6 +1859,8 @@ def main(argv=None):
         raise SubtitleError('--output requires exactly one input video')
     if not re.fullmatch(r'[a-z0-9-]+', args.location):
         raise SubtitleError('Invalid location')
+    if args.regional_failover and (args.location not in ('eu', 'us') or args.model != 'gemini-transcribe-1'):
+        raise SubtitleError('Regional failover requires explicit gemini-transcribe-1 and eu or us')
     if args.output_language and not valid_language_tag(args.output_language):
         raise SubtitleError('Output language must be a safe BCP47 language tag')
     if args.language != 'auto' and not valid_language_tag(args.language):
@@ -1844,6 +1883,7 @@ def main(argv=None):
                           'request_workers': args.request_workers}, indent=2))
         return 0
     pool = RequestPool(args.request_workers, project, args.gcloud)
+    pool.regional_failover = args.regional_failover
     results = [None] * len(args.videos)
     with ThreadPoolExecutor(max_workers=min(args.episode_workers, len(args.videos))) as workers:
         futures = {workers.submit(process_episode, video, args, pool): index

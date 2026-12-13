@@ -36,6 +36,12 @@ python3 scripts/transcribe.py "episode1.mp4" "episode2.mp4" \
   --model gemini-transcribe-1 --location eu --episode-workers 2 --request-workers 1
 ```
 
+Only when both US and EU processing are authorized, add `--regional-failover`
+to the command above. Capacity and unspecified 429s cool down that region
+while the other can serve the retry. Explicit quota, rate limits and server
+waits stay shared. Check the region sequence in each request audit.
+Keep the same three-attempt budget and never replay uncertain requests.
+
 With `--model auto` the runner pins a catalog choice for the selected location. Use verbatim transcription and automatic language detection.
 Honor explicit `--model`, `--location` and `--language` settings. Check official
 documentation for schema changes. Never silently substitute a model.

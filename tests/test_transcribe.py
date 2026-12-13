@@ -1585,6 +1585,36 @@ class RunnerTests(unittest.TestCase):
         with wave.open(str(cache / 'audio.wav'), 'rb') as audio:
             self.assertEqual((audio.getnchannels(), audio.getframerate()), (1, 16000))
 
+    def test_regional_failover_respects_both_cooldowns(self):
+        calls = []
+        def fake(url, *_):
+            calls.append((url.split('.')[1], pool.test_clock.now()))
+            if len(calls) <= 2:
+                raise urllib.error.HTTPError(url, 429, 'busy', {}, io.BytesIO(b'{}'))
+            return response()
+        pool = self.pool(fake)
+        pool.regional_failover = True
+        path = self.directory / 'chunk-000.json'
+        config = t.settings(t.parser().parse_args(['episode.wav', '--location', 'eu', '--model', 'gemini-transcribe-1']))
+        pool.transcribe(b'offline', path, 10, config)
+        self.assertEqual(calls, [('eu', 0), ('us', 0), ('eu', 60)])
+        self.assertEqual(t.read_json(path.with_suffix('.requests.json'))['regions'], ['eu', 'us', 'eu'])
+
+    def test_regional_failover_keeps_quota_and_retry_after_shared(self):
+        calls = []
+        def fake(url, *_):
+            calls.append((url.split('.')[1], pool.test_clock.now()))
+            if len(calls) == 1:
+                raise rejection()
+            if len(calls) == 2:
+                raise urllib.error.HTTPError(url, 429, 'busy', {'Retry-After': '150'}, io.BytesIO(b'{}'))
+            return response()
+        pool = self.pool(fake)
+        pool.regional_failover = True
+        config = t.settings(t.parser().parse_args(['episode.wav', '--location', 'us', '--model', 'gemini-transcribe-1']))
+        pool.transcribe(b'offline', self.directory/'chunk-000.json', 10, config)
+        self.assertEqual(calls, [('us', 0), ('us', 60), ('us', 210)])
+
     def test_retry_backoff_60_then_120_with_positive_jitter(self):
         times = []
         def fail(*_):
