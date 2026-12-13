@@ -9,6 +9,8 @@ All executable helpers and language tips live in this repository. No API keys,
 account credentials, media, transcripts, real project configuration, or billing
 records belong here.
 
+The Vertex runner flags small reversed timestamps it can resolve from adjacent words. See [validation](docs/validation.md) for the limits.
+
 ## Install
 
 Clone the repository into your skills source directory, then link the two skill

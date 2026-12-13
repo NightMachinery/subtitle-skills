@@ -1,5 +1,13 @@
 # Validation and maintenance
 
+A completed response without overlays may contain an isolated word with its
+start up to 100 ms after its end. For a word containing a letter, require
+same-speaker neighbors in the same part, an earlier word ending at or before
+that end, and a following word starting exactly there and spanning the
+reported start. Keep the text at the shared boundary as a point in memory.
+Review `shared_boundary_point` in corrections and flags. The raw checkpoint
+stays unchanged and final cues still need positive durations.
+
 For native listening, replay cues against the source audio at normal speed, including lines crossing clip boundaries. Check both speech onset and release.
 
 Run `python3 -B -m unittest discover -s tests` from the repository root. These offline tests use synthetic audio and API responses. They do not call paid services.
@@ -142,7 +150,7 @@ These records are private and must stay outside public repositories.
 
 Pool cache hits, newly returned responses and episode checkpoint reads use the
 same validation. A successfully returned response is saved and its inflight
-marker removed before timing validation. Invalid timing then stops queued
+marker removed before timing validation. Unresolved timing then stops queued
 requests, retains the successful response/audit, and produces no uncertain
 marker or automatic replay. Preserve approved SRTs and use explicit cached
 formatting for unapproved outputs after a supported overlay is reviewed.

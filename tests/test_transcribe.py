@@ -1195,6 +1195,40 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(len(result['corrections']), 1)
         self.assertEqual(result['corrections'][0]['kind'], 'reviewed_timing_override')
 
+    def test_shared_boundary_keeps_queue_running_and_preserves_raw_words(self):
+        video, args, cache = fixture(self.directory)
+        args.request_workers = 1
+        prep = t.read_json(cache / 'preparation.json')
+        prep['chunks'] = [{'index': 0, 'start': 0, 'end': 5}, {'index': 1, 'start': 5, 'end': 10}]
+        t.atomic_json(cache / 'preparation.json', prep)
+        raw = response()
+        words = raw['candidates'][0]['content']['parts'][0]['audioTranscription']['words']
+        words[1].update(startOffset='1.4s', endOffset='1.3s')
+        queue = iter([raw, response()])
+        result = t.process_episode(video, args, self.pool(lambda *_: next(queue)))
+        self.assertEqual(result['word_count'], 8, result)
+        self.assertEqual(result['requests']['attempts'], 2)
+        self.assertEqual(t.read_json(cache / 'chunk-000.json'), raw)
+        self.assertTrue((cache / 'chunk-001.json').is_file())
+        change, = [c for c in result['review_flags'] if c['kind'] == 'shared_boundary_point']
+        self.assertEqual(change['raw_word'], words[1])
+        self.assertEqual((change['global_start'], change['global_end']), (1.3, 1.3))
+        self.assertTrue(t.valid_srt(Path(result['output'])))
+        cached = t.read_checkpoint(cache / 'chunk-000.json', 5)
+        self.assertEqual(t.timed_words(cached, 5)[1]['start'], 1.3)
+
+    def test_ambiguous_reversals_still_fail(self):
+        path = self.directory / 'chunk-000.json'
+        for change in (dict(startOffset='1.401s'), dict(endOffset='1.299s'),
+                       dict(speakerLabel='2'), dict(word='%')):
+            raw = response()
+            word = raw['candidates'][0]['content']['parts'][0]['audioTranscription']['words'][1]
+            word.update(startOffset='1.4s', endOffset='1.3s')
+            word.update(change)
+            t.atomic_json(path, raw)
+            with self.assertRaises(t.SubtitleError):
+                t.read_checkpoint(path, 5)
+
     def test_invalid_success_stops_queued_sections_without_uncertain_marker_or_replay(self):
         video, args, cache = fixture(self.directory)
         args.request_workers = 1

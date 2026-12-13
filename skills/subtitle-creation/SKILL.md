@@ -160,7 +160,10 @@ Workers must not edit the skill, commit files, or process unassigned episodes.
 
 ## Reviewed timing corrections
 
-If a saved raw response has an invalid word interval, halt further paid work.
+Review `shared_boundary_point` flags. For a reversal of at most 100 ms within
+one speaker's phrase, the runner can retain the word at its reported end
+when the next word starts there and both neighbors support the correction.
+It preserves the raw response. Other unresolved intervals halt paid work.
 Keep that response intact. Recheck one bounded audio clip and preserve its raw
 response separately. Recheck anchors may differ only in trailing sentence
 punctuation (`.,;:!?`); preserve the original word text. Only when an indexed
@@ -189,7 +192,7 @@ and require positive final cue durations. Never invent an endpoint, silently
 edit raw responses, or create an overlay to bypass unresolved evidence. Overlay
 provenance stays in final private review flags and corrections; approved existing SRTs remain protected. Use the same
 cache and model settings with `--format-only` after review, without paying to
-repeat successful transcription. A fresh successful response with invalid
+repeat successful transcription. A fresh successful response with unresolved
 timing stops queued sections and remains cached without an uncertain marker.
 
 For a terminal malformed `uid:<digits>` speaker token with a missing end offset,

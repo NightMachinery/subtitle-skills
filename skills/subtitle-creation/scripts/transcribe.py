@@ -757,6 +757,33 @@ def read_checkpoint(path, duration, include_corrections=False):
         raise SubtitleError('Malformed transcript checkpoint or timing override') from None
 
 
+def repair_shared_boundaries(data, duration):
+    """Collapse isolated one-tick reversals at an observed next-word boundary."""
+    candidate = data['candidates'][0]
+    changes = []
+    base = 0
+    for part in candidate.get('content', {}).get('parts', []):
+        transcript = part.get('audioTranscription', {})
+        words = transcript.get('words', [])
+        for i in range(1, len(words) - 1):
+            word = words[i]
+            start, end = offset(word.get('startOffset')), offset(word.get('endOffset'))
+            if not (0 <= end < start <= duration and start - end <= 0.100000001):
+                continue
+            left, right = words[i-1], words[i+1]
+            speakers = {str(w.get('speakerLabel', transcript.get('speakerLabel', 'narrator')))
+                        for w in (left, word, right)}
+            if (len(speakers) != 1 or not any(c.isalpha() for c in word.get('word', ''))
+                    or not (0 <= offset(left.get('startOffset')) <= offset(left.get('endOffset')) <= end
+                            == offset(right.get('startOffset')) < start <= offset(right.get('endOffset')) <= duration)):
+                continue
+            changes.append({'kind': 'shared_boundary_point', 'local_word_index': base + i,
+                            'raw_word': word.copy(), 'start_seconds': end, 'end_seconds': end})
+            word['startOffset'] = word['endOffset']
+        base += len(words)
+    return changes
+
+
 def _read_checkpoint(path, duration, include_corrections):
     path = Path(path)
     try:
@@ -875,6 +902,9 @@ def _read_checkpoint(path, duration, include_corrections):
                     for index, item in zip(range(evidence['recheck_word_index'],
                                                 evidence['recheck_end_word_index'] + 1), anchors)]
     try:
+        if not adjustments and data.get('candidates') and data['candidates'][0].get('finishReason') == 'STOP':
+            # Only the freshly decoded copy is changed. Reviewed evidence takes precedence.
+            adjustments.extend(repair_shared_boundaries(data, duration))
         timed_words(data, duration, allow_empty=any(item['kind'] == 'reviewed_non_speech' for item in adjustments))
     except (TypeError, KeyError, AttributeError, ValueError):
         raise SubtitleError('Malformed transcript checkpoint') from None
