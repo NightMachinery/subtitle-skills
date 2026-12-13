@@ -8,7 +8,7 @@ reported start. Keep the text at the shared boundary as a point in memory.
 Review `shared_boundary_point` in corrections and flags. The raw checkpoint
 stays unchanged and final cues still need positive durations.
 
-For native listening, replay cues against the source audio at normal speed, including lines crossing clip boundaries. Check both speech onset and release.
+For [Vertex transcription](../skills/subtitle-creation/references/vertex.md), inspect the runner’s review flags before delivery. For native listening, replay cues against the source audio at normal speed, including lines crossing clip boundaries. Check both speech onset and release.
 
 Run `python3 -B -m unittest discover -s tests` from the repository root. These offline tests use synthetic audio and API responses. They do not call paid services.
 
