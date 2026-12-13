@@ -11,6 +11,21 @@ spec.loader.exec_module(m)
 
 
 class Models(unittest.TestCase):
+    def test_multi_region_hosts(self):
+        for location in ('us', 'eu'):
+            self.assertEqual(m.vertex_host(location), f'aiplatform.{location}.rep.googleapis.com')
+        self.assertEqual(m.vertex_host('global'), 'aiplatform.googleapis.com')
+        self.assertEqual(m.vertex_host('us-central1'), 'us-central1-aiplatform.googleapis.com')
+
+    def test_current_family_and_location(self):
+        models = [{'name': name} for name in ('gemini-3.5-transcribe', 'gemini-transcribe-1',
+                  'gemini-transcribe-live-1', 'gemini-transcribe-1-preview')]
+        for location in ('us', 'eu'):
+            self.assertEqual(m.choose_model(models, location), 'gemini-transcribe-1')
+        self.assertEqual(m.choose_model(models, 'global'), 'gemini-3.5-transcribe')
+        self.assertEqual(m.choose_model([{'name': 'gemini-transcribe-10'},
+                                        {'name': 'gemini-transcribe-2'}]), 'gemini-transcribe-10')
+
     def test_version_not_lexical(self):
         items = [{'name': 'publishers/google/models/gemini-' + version + '-transcribe'}
                  for version in ['3.9', '3.10']]

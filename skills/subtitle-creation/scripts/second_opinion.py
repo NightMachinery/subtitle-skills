@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import sys
 import urllib.parse
-from models import catalog
+from models import catalog, vertex_host
 from transcribe import (RequestPool, SubtitleError, atomic_json, command, probe,
                         read_json, select_project, source_lock)
 
@@ -143,7 +143,7 @@ def opinion(media, cache, start, end, prompt, family='flash', model='auto',
         if not artifacts.exists():
             atomic_json(artifacts, {name: digest(cache/name) for name in ('clip.wav','request.json')})
         pool = pool or RequestPool(1, project=project)
-        host = 'aiplatform.googleapis.com' if location == 'global' else location+'-aiplatform.googleapis.com'
+        host = vertex_host(location)
         url = f'https://{host}/v1/projects/{urllib.parse.quote(pool.project or "", safe="")}/locations/{urllib.parse.quote(location, safe="")}/publishers/google/models/{urllib.parse.quote(actual, safe="")}:generateContent'
         text = pool.cached_request(output, url, payload, response_text)
         write_evidence(cache, identity, actual, text)

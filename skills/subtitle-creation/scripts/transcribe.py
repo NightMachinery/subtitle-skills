@@ -1187,7 +1187,8 @@ class RequestPool:
         if output.with_suffix('.inflight.json').exists():
             raise SubtitleError('Previous request outcome is uncertain; review its inflight checkpoint before retrying')
         location = configuration['location']
-        host = 'aiplatform.googleapis.com' if location == 'global' else location + '-aiplatform.googleapis.com'
+        from models import vertex_host
+        host = vertex_host(location)
         project = urllib.parse.quote(self.project or '', safe='')
         model = urllib.parse.quote(configuration['model'], safe='')
         url = f'https://{host}/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent'

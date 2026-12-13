@@ -10,9 +10,19 @@ import urllib.parse
 import urllib.request
 
 
-def candidate_key(model):
+def vertex_host(location):
+    if location in ('us', 'eu'):
+        return f'aiplatform.{location}.rep.googleapis.com'
+    return 'aiplatform.googleapis.com' if location == 'global' else location + '-aiplatform.googleapis.com'
+
+
+def candidate_key(model, location=None):
     name = model.get('name', '').rsplit('/', 1)[-1]
     match = re.fullmatch(r'gemini-(\d+(?:\.\d+)*)-transcribe(?:-([a-z0-9-]+))?', name)
+    current = re.fullmatch(r'gemini-transcribe-(\d+(?:\.\d+)*)(?:-([a-z0-9-]+))?', name)
+    if current and location not in (None, 'us', 'eu'):
+        return None
+    match = current or match
     if not match or 'live' in name.split('-'):
         return None
     state = model.get('versionState', '')
@@ -22,11 +32,11 @@ def candidate_key(model):
     version = tuple(int(part) for part in match.group(1).split('.'))
     stable = int('preview' not in name and 'experimental' not in name and 'exp' not in name.split('-'))
     suffix = tuple(int(value) for value in re.findall(r'\d+', match.group(2) or ''))
-    return version, stable, suffix, name
+    return int(bool(current)), version, stable, suffix, name
 
 
-def choose_model(models):
-    candidates = [key for model in models if (key := candidate_key(model)) is not None]
+def choose_model(models, location=None):
+    candidates = [key for model in models if (key := candidate_key(model, location)) is not None]
     if not candidates:
         raise RuntimeError('No supported Gemini Transcribe model found in the catalog; specify --model after checking current documentation')
     return max(candidates)[-1]
@@ -35,7 +45,7 @@ def choose_model(models):
 def catalog(token, project, location, opener=urllib.request.urlopen):
     if not token or not project:
         raise RuntimeError('Model discovery requires existing Vertex authentication and a project')
-    host = 'aiplatform.googleapis.com' if location == 'global' else location + '-aiplatform.googleapis.com'
+    host = vertex_host(location)
     endpoint = f'https://{host}/v1beta1/publishers/google/models'
     models, page, seen = [], '', set()
     for _ in range(20):
@@ -67,4 +77,4 @@ def resolve_model(token, project, location='global', requested='auto'):
         if not re.fullmatch(r'[a-zA-Z0-9._-]+', requested):
             raise RuntimeError('Invalid explicit model identifier')
         return requested
-    return choose_model(catalog(token, project, location))
+    return choose_model(catalog(token, project, location), location)

@@ -30,7 +30,7 @@ use `$subtitle-translation` and name the target language.
 
 Native listening needs audio input in the agent runtime and ffmpeg/ffprobe.
 The [Vertex workflow](skills/subtitle-creation/references/vertex.md) also
-needs Python 3.11+, an authenticated Google Cloud CLI and a project. Copy
+includes a 72-hour model check for new runs. It needs Python 3.11+, an authenticated Google Cloud CLI and a project. Copy
 [the sample](skills/subtitle-creation/config.example.toml) to
 `~/.config/subtitle-creation/config.toml` or pass `--project`. Vertex uploads
 audio and consumes paid quota. Native listening can verify empty Vertex

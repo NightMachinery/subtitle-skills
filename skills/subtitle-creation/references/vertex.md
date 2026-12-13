@@ -5,6 +5,21 @@ The runner uploads audio to Google and uses paid quota. Use the existing
 account. Never expose tokens, read secret shell files, create keys, switch
 accounts, enable services or change billing.
 
+## Model for new runs
+
+Last verified 2026-12-13T21:32:00Z. [Gemini Transcribe 1](https://docs.cloud.google.com/gemini/platform/models/gemini/transcribe-1)
+is GA. Use `gemini-transcribe-1` in `eu` or `us` with the appropriate
+[multi-region endpoint](https://docs.cloud.google.com/gemini/platform/resources/locations).
+It does not support `global`.
+
+If the UTC check is missing or older than 72 hours, search Google's official
+model catalog and release notes for the newest file transcription model
+supporting word timestamps and speaker labels. Verify its release date, stage,
+regions and request format. Update this record, source link, command and UTC
+check in the skill source, even if only the check time changed. Adapt discovery
+and tests if needed. If verification fails, disclose it and keep the last
+verified record unchanged. Respect explicit choices and existing run pins.
+
 ## Run
 
 Select the project in order of precedence: `--project` for the user's choice,
@@ -18,11 +33,10 @@ Use an inexpensive worker for mechanical runs when delegation is authorized.
 
 ```sh
 python3 scripts/transcribe.py "episode1.mp4" "episode2.mp4" \
-  --episode-workers 2 --request-workers 2
+  --model gemini-transcribe-1 --location eu --episode-workers 2 --request-workers 1
 ```
 
-The runner discovers and pins Gemini Transcribe with word timing and
-speaker labels. Use verbatim transcription and automatic language detection.
+With `--model auto` the runner pins a catalog choice for the selected location. Use verbatim transcription and automatic language detection.
 Honor explicit `--model`, `--location` and `--language` settings. Check official
 documentation for schema changes. Never silently substitute a model.
 
