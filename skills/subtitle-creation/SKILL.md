@@ -16,6 +16,10 @@ beside the media, using a suitable language tag such as `en`, `es`, or `ja`.
 Never replace the original-language file with a translation. Do not burn
 subtitles into the media or alter it unless asked.
 
+For long runs, report progress regularly in media time against total duration.
+Distinguish reviewed coverage from saved subtitles ready to test. Report each
+parallel run separately and flag stalls or failures promptly.
+
 ## Native audio listening
 
 1. Extract mono audio in roughly 10-second clips at normal speed.
